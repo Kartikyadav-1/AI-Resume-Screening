@@ -13,16 +13,26 @@ from ranking import (
     missing_skills
 )
 
-from database import insert_candidate, get_candidates
+from database import (
+    insert_candidate,
+    get_candidates
+)
+
 from genai import analyze_resume
 
-st.set_page_config(page_title="AI Resume Screening", layout="wide")
+st.set_page_config(
+    page_title="AI Resume Screening",
+    layout="wide"
+)
 
 st.title("📄 AI Resume Screening and Candidate Ranking Tool")
 
-uploaded_file = st.file_uploader(
-    "Upload Resume (PDF)",
-    type=["pdf"]
+st.write("Upload one or more resumes and compare candidates using ATS Score and AI Resume Analysis.")
+
+uploaded_files = st.file_uploader(
+    "Upload Resume(s) (PDF)",
+    type=["pdf"],
+    accept_multiple_files=True
 )
 
 job_description = st.text_area(
@@ -30,67 +40,108 @@ job_description = st.text_area(
     height=200
 )
 
-if uploaded_file and job_description:
+if uploaded_files and job_description:
 
-    resume_text = extract_text(uploaded_file)
+    total_files = len(uploaded_files)
 
-    name = extract_name(resume_text)
-    email = extract_email(resume_text)
-    phone = extract_phone(resume_text)
-    skills = extract_skills(resume_text)
+    progress = st.progress(0)
 
-    score = calculate_score(skills, job_description)
+    for index, uploaded_file in enumerate(uploaded_files):
 
-    matched = matching_skills(skills, job_description)
-    missing = missing_skills(skills, job_description)
+        progress.progress((index + 1) / total_files)
 
-    insert_candidate(
-        name,
-        email,
-        phone,
-        ", ".join(skills),
-        score
-    )
+        st.markdown("---")
 
-    st.success("✅ Resume Processed Successfully")
+        st.header(f"📄 Candidate {index + 1}")
 
-    st.subheader("📌 Candidate Information")
+        resume_text = extract_text(uploaded_file)
 
-    st.write("**Name:**", name)
-    st.write("**Email:**", email)
-    st.write("**Phone:**", phone)
+        name = extract_name(resume_text)
 
-    st.write("### 🛠 Extracted Skills")
-    st.write(", ".join(skills))
+        email = extract_email(resume_text)
 
-    st.write("### ✅ Matching Skills")
+        phone = extract_phone(resume_text)
 
-    if matched:
-        st.success(", ".join(matched))
-    else:
-        st.warning("No matching skills found.")
+        skills = extract_skills(resume_text)
 
-    st.write("### ❌ Missing Skills")
+        score = calculate_score(
+            skills,
+            job_description
+        )
 
-    if missing:
-        st.error(", ".join(missing))
-    else:
-        st.success("No missing skills.")
+        matched = matching_skills(
+            skills,
+            job_description
+        )
 
-    st.write("### 🎯 ATS Matching Score")
-    st.progress(score / 100)
-    st.write(f"**{score}%**")
+        missing = missing_skills(
+            skills,
+            job_description
+        )
 
-    st.subheader("🤖 AI Resume Analysis")
+        insert_candidate(
+            name,
+            email,
+            phone,
+            ", ".join(skills),
+            score
+        )
 
-    with st.spinner("Analyzing Resume..."):
-        analysis = analyze_resume(resume_text, job_description)
+        st.success(f"✅ {name}'s Resume Processed Successfully")
 
-    st.write(analysis)
+        st.subheader("📌 Candidate Information")
 
-st.markdown("---")
+        st.write("**Name:**", name)
 
-st.subheader("🏆 Candidate Ranking")
+        st.write("**Email:**", email)
+
+        st.write("**Phone:**", phone)
+
+        st.write("### 🛠 Extracted Skills")
+
+        if skills:
+            st.write(", ".join(skills))
+        else:
+            st.warning("No skills found.")
+
+        st.write("### ✅ Matching Skills")
+
+        if matched:
+            st.success(", ".join(matched))
+        else:
+            st.warning("No matching skills found.")
+
+        st.write("### ❌ Missing Skills")
+
+        if missing:
+            st.error(", ".join(missing))
+        else:
+            st.success("No missing skills.")
+
+        st.write("### 🎯 ATS Matching Score")
+
+        st.progress(score / 100)
+
+        st.write(f"**{score}%**")
+        st.subheader("🤖 AI Resume Analysis")
+
+        with st.spinner(f"Analyzing {name}'s Resume..."):
+
+            analysis = analyze_resume(
+                resume_text,
+                job_description
+            )
+
+        st.write(analysis)
+
+        st.markdown("---")
+
+    progress.empty()
+
+    st.success("🎉 All resumes processed successfully!")
+    st.markdown("---")
+
+st.header("🏆 Candidate Ranking")
 
 candidates = get_candidates()
 
@@ -100,8 +151,19 @@ if candidates:
 
     for candidate in candidates:
 
+        medal = ""
+
+        if rank == 1:
+            medal = "🥇"
+        elif rank == 2:
+            medal = "🥈"
+        elif rank == 3:
+            medal = "🥉"
+        else:
+            medal = "🏅"
+
         st.markdown(f"""
-### 🥇 Rank #{rank}
+### {medal} Rank #{rank}
 
 **Name:** {candidate[1]}
 
@@ -117,3 +179,7 @@ if candidates:
 """)
 
         rank += 1
+
+else:
+
+    st.info("No candidates available.")
